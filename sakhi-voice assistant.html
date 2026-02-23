@@ -1,0 +1,1438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SAKHI — Voice Assistant</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300&family=DM+Mono:wght@300;400&family=DM+Sans:wght@200;300;400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0b;
+    --surface: #111113;
+    --surface2: #18181c;
+    --border: rgba(255,255,255,0.07);
+    --gold: #c9a96e;
+    --gold-light: #e8cc96;
+    --gold-dim: rgba(201,169,110,0.15);
+    --text: #e8e4dc;
+    --text-dim: rgba(232,228,220,0.45);
+    --text-muted: rgba(232,228,220,0.25);
+    --red: #c0392b;
+    --green: #27ae60;
+    --radius: 16px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 300;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 80% 50% at 50% -10%, rgba(201,169,110,0.06) 0%, transparent 70%),
+      radial-gradient(ellipse 40% 30% at 80% 80%, rgba(201,169,110,0.03) 0%, transparent 60%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 1;
+    opacity: 0.4;
+  }
+
+  .app {
+    position: relative;
+    z-index: 2;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 40px 24px;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 48px;
+    animation: fadeDown 0.8s ease both;
+  }
+
+  .logo {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+
+  .logo-name {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 28px;
+    font-weight: 300;
+    letter-spacing: 0.12em;
+    color: var(--gold);
+  }
+
+  .logo-sub {
+    font-size: 10px;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    font-weight: 400;
+  }
+
+  .status-pill {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 100px;
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+  }
+
+  .status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--text-muted);
+    transition: background 0.3s, box-shadow 0.3s;
+  }
+
+  .status-dot.active {
+    background: var(--green);
+    box-shadow: 0 0 6px rgba(39,174,96,0.6);
+    animation: pulse 1.5s infinite;
+  }
+
+  .status-dot.listening {
+    background: var(--gold);
+    box-shadow: 0 0 10px rgba(201,169,110,0.6);
+    animation: pulse 0.8s infinite;
+  }
+
+  .orb-section {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin-bottom: 40px;
+    animation: fadeUp 0.8s 0.2s ease both;
+  }
+
+  .orb-wrapper {
+    position: relative;
+    width: 180px;
+    height: 180px;
+    margin-bottom: 24px;
+  }
+
+  .orb-ring {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 1px solid rgba(201,169,110,0.15);
+    animation: orbRotate 8s linear infinite;
+  }
+
+  .orb-ring::before {
+    content: '';
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    background: var(--gold);
+    border-radius: 50%;
+    top: -4px;
+    left: 50%;
+    transform: translateX(-50%);
+    box-shadow: 0 0 12px var(--gold);
+  }
+
+  .orb-ring-2 {
+    inset: 12px;
+    border: 1px solid rgba(201,169,110,0.08);
+    animation: orbRotate 12s linear infinite reverse;
+  }
+
+  .orb-ring-2::before {
+    width: 5px;
+    height: 5px;
+    top: -2.5px;
+    background: rgba(201,169,110,0.6);
+    box-shadow: 0 0 8px rgba(201,169,110,0.5);
+  }
+
+  .orb-core {
+    position: absolute;
+    inset: 30px;
+    border-radius: 50%;
+    background: radial-gradient(ellipse at 35% 35%, rgba(201,169,110,0.2), rgba(201,169,110,0.05) 60%, transparent);
+    border: 1px solid rgba(201,169,110,0.2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(10px);
+    transition: all 0.4s ease;
+  }
+
+  .orb-core svg {
+    width: 32px;
+    height: 32px;
+    opacity: 0.7;
+    transition: all 0.3s;
+  }
+
+  .orb-core.listening {
+    background: radial-gradient(ellipse at 35% 35%, rgba(201,169,110,0.35), rgba(201,169,110,0.1) 60%, transparent);
+    border-color: rgba(201,169,110,0.5);
+    box-shadow: 0 0 40px rgba(201,169,110,0.2), inset 0 0 20px rgba(201,169,110,0.1);
+  }
+
+  .orb-core.listening svg { opacity: 1; }
+
+  .wave-ring {
+    position: absolute;
+    inset: 30px;
+    border-radius: 50%;
+    border: 1px solid rgba(201,169,110,0.3);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .listening .wave-ring { animation: waveExpand 1.5s ease-out infinite; }
+  .listening .wave-ring:nth-child(2) { animation-delay: 0.5s; }
+  .listening .wave-ring:nth-child(3) { animation-delay: 1s; }
+
+  .orb-label {
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+  }
+
+  .transcript-live {
+    font-family: 'DM Mono', monospace;
+    font-size: 14px;
+    color: var(--gold);
+    min-height: 20px;
+    text-align: center;
+    opacity: 0;
+    transition: opacity 0.3s;
+    max-width: 500px;
+    letter-spacing: 0.02em;
+  }
+
+  .transcript-live.visible { opacity: 1; }
+
+  .controls {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    margin-bottom: 40px;
+    animation: fadeUp 0.8s 0.35s ease both;
+    flex-wrap: wrap;
+  }
+
+  .btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 22px;
+    border: 1px solid var(--border);
+    border-radius: 100px;
+    background: var(--surface);
+    color: var(--text-dim);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 12px;
+    font-weight: 400;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, transparent, rgba(255,255,255,0.03));
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  .btn:hover {
+    border-color: rgba(201,169,110,0.3);
+    color: var(--text);
+    transform: translateY(-1px);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+  }
+
+  .btn:hover::before { opacity: 1; }
+
+  .btn:active { transform: translateY(0); }
+
+  .btn-primary {
+    background: linear-gradient(135deg, rgba(201,169,110,0.15), rgba(201,169,110,0.08));
+    border-color: rgba(201,169,110,0.35);
+    color: var(--gold);
+  }
+
+  .btn-primary:hover {
+    background: linear-gradient(135deg, rgba(201,169,110,0.25), rgba(201,169,110,0.12));
+    border-color: var(--gold);
+    color: var(--gold-light);
+    box-shadow: 0 8px 24px rgba(201,169,110,0.15);
+  }
+
+  .btn-danger { border-color: rgba(192,57,43,0.3); color: rgba(192,57,43,0.7); }
+  .btn-danger:hover { border-color: var(--red); color: var(--red); box-shadow: 0 8px 24px rgba(192,57,43,0.15); }
+
+  .btn svg { width: 14px; height: 14px; flex-shrink: 0; }
+
+  .listen-btn {
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    border: 1px solid rgba(201,169,110,0.4);
+    background: linear-gradient(135deg, rgba(201,169,110,0.15), rgba(201,169,110,0.05));
+    color: var(--gold);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.3s ease;
+    position: relative;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+
+  .listen-btn:hover {
+    border-color: var(--gold);
+    box-shadow: 0 0 30px rgba(201,169,110,0.2);
+    transform: scale(1.05);
+  }
+
+  .listen-btn.active {
+    border-color: var(--gold);
+    background: linear-gradient(135deg, rgba(201,169,110,0.25), rgba(201,169,110,0.1));
+    box-shadow: 0 0 40px rgba(201,169,110,0.25);
+    animation: listenPulse 1.5s infinite;
+  }
+
+  .listen-btn svg { width: 28px; height: 28px; }
+
+  .conversation-section {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    animation: fadeUp 0.8s 0.45s ease both;
+  }
+
+  .section-header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+
+  .section-title {
+    font-size: 10px;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  .section-line {
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .chat-area {
+    flex: 1;
+    min-height: 300px;
+    max-height: 420px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding-right: 4px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(201,169,110,0.2) transparent;
+    margin-bottom: 20px;
+  }
+
+  .chat-area::-webkit-scrollbar { width: 3px; }
+  .chat-area::-webkit-scrollbar-track { background: transparent; }
+  .chat-area::-webkit-scrollbar-thumb { background: rgba(201,169,110,0.2); border-radius: 3px; }
+
+  .message {
+    display: flex;
+    gap: 14px;
+    animation: messageIn 0.4s ease both;
+  }
+
+  .message.user { flex-direction: row-reverse; }
+
+  .msg-avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    flex-shrink: 0;
+    align-self: flex-end;
+  }
+
+  .message.user .msg-avatar {
+    background: var(--surface2);
+    color: var(--text-dim);
+  }
+
+  .message.assistant .msg-avatar {
+    background: linear-gradient(135deg, rgba(201,169,110,0.2), rgba(201,169,110,0.05));
+    border-color: rgba(201,169,110,0.3);
+    color: var(--gold);
+  }
+
+  .msg-bubble {
+    max-width: 75%;
+    padding: 14px 18px;
+    border-radius: 12px;
+    font-size: 14px;
+    line-height: 1.65;
+    font-weight: 300;
+  }
+
+  .message.user .msg-bubble {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-bottom-right-radius: 4px;
+  }
+
+  .message.assistant .msg-bubble {
+    background: linear-gradient(135deg, rgba(201,169,110,0.07), rgba(201,169,110,0.03));
+    border: 1px solid rgba(201,169,110,0.12);
+    color: var(--text);
+    border-bottom-left-radius: 4px;
+  }
+
+  .msg-time {
+    font-size: 10px;
+    color: var(--text-muted);
+    margin-top: 4px;
+    font-family: 'DM Mono', monospace;
+  }
+
+  .message.user .msg-time { text-align: right; }
+
+  .typing-indicator {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    padding: 14px 18px;
+  }
+
+  .typing-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: rgba(201,169,110,0.4);
+    animation: typingBounce 1.2s ease-in-out infinite;
+  }
+
+  .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+  .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+
+  .quick-commands {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+    animation: fadeUp 0.8s 0.55s ease both;
+  }
+
+  .quick-cmd {
+    padding: 6px 14px;
+    border: 1px solid var(--border);
+    border-radius: 100px;
+    background: transparent;
+    color: var(--text-dim);
+    font-size: 11px;
+    font-family: 'DM Sans', sans-serif;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .quick-cmd:hover {
+    border-color: rgba(201,169,110,0.25);
+    color: var(--text);
+    background: rgba(201,169,110,0.04);
+  }
+
+  .input-row {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    animation: fadeUp 0.8s 0.6s ease both;
+  }
+
+  .text-input {
+    flex: 1;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 18px;
+    color: var(--text);
+    font-size: 14px;
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 300;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .text-input::placeholder { color: var(--text-muted); }
+
+  .text-input:focus {
+    border-color: rgba(201,169,110,0.3);
+    box-shadow: 0 0 0 3px rgba(201,169,110,0.05);
+  }
+
+  .send-btn {
+    width: 46px;
+    height: 46px;
+    border-radius: 10px;
+    border: 1px solid rgba(201,169,110,0.3);
+    background: linear-gradient(135deg, rgba(201,169,110,0.12), rgba(201,169,110,0.05));
+    color: var(--gold);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+    flex-shrink: 0;
+  }
+
+  .send-btn:hover {
+    border-color: var(--gold);
+    background: linear-gradient(135deg, rgba(201,169,110,0.2), rgba(201,169,110,0.08));
+  }
+
+  .send-btn svg { width: 18px; height: 18px; }
+
+  .divider {
+    height: 1px;
+    background: var(--border);
+    margin: 32px 0;
+    animation: fadeUp 0.8s 0.5s ease both;
+  }
+
+  .system-panel {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px;
+    animation: fadeUp 0.8s 0.65s ease both;
+    margin-bottom: 16px;
+  }
+
+  .sys-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+    transition: all 0.2s;
+    cursor: default;
+  }
+
+  .sys-card:hover {
+    border-color: rgba(201,169,110,0.15);
+    background: var(--surface2);
+  }
+
+  .sys-card-label {
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+  }
+
+  .sys-card-value {
+    font-family: 'DM Mono', monospace;
+    font-size: 20px;
+    color: var(--gold);
+    font-weight: 300;
+    margin-bottom: 6px;
+  }
+
+  .sys-bar {
+    height: 2px;
+    background: rgba(255,255,255,0.06);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .sys-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--gold), var(--gold-light));
+    border-radius: 2px;
+    transition: width 1s ease;
+  }
+
+  .settings-section {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+    animation: fadeUp 0.8s 0.7s ease both;
+    margin-bottom: 32px;
+  }
+
+  .toggle-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .toggle-card:hover { border-color: rgba(201,169,110,0.15); }
+
+  .toggle-label {
+    font-size: 12px;
+    color: var(--text-dim);
+    letter-spacing: 0.04em;
+  }
+
+  .toggle {
+    width: 34px;
+    height: 18px;
+    background: rgba(255,255,255,0.08);
+    border-radius: 100px;
+    position: relative;
+    transition: background 0.3s;
+    flex-shrink: 0;
+  }
+
+  .toggle.on { background: rgba(201,169,110,0.5); }
+
+  .toggle::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #fff;
+    transition: transform 0.3s;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.3);
+  }
+
+  .toggle.on::after { transform: translateX(16px); }
+
+  @keyframes fadeDown {
+    from { opacity: 0; transform: translateY(-16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes orbRotate {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+
+  @keyframes waveExpand {
+    0% { transform: scale(1); opacity: 0.4; }
+    100% { transform: scale(2.2); opacity: 0; }
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+  }
+
+  @keyframes listenPulse {
+    0%, 100% { box-shadow: 0 0 30px rgba(201,169,110,0.2); }
+    50% { box-shadow: 0 0 50px rgba(201,169,110,0.35); }
+  }
+
+  @keyframes messageIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes typingBounce {
+    0%, 60%, 100% { transform: translateY(0); }
+    30% { transform: translateY(-6px); }
+  }
+
+  @keyframes shimmer {
+    0% { background-position: -200% center; }
+    100% { background-position: 200% center; }
+  }
+
+  .toast {
+    position: fixed;
+    bottom: 32px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--surface2);
+    border: 1px solid rgba(201,169,110,0.2);
+    border-radius: 100px;
+    padding: 10px 20px;
+    font-size: 12px;
+    color: var(--text-dim);
+    opacity: 0;
+    transition: all 0.4s ease;
+    z-index: 100;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  .waveform {
+    display: flex;
+    gap: 3px;
+    align-items: center;
+    height: 32px;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  .waveform.active { opacity: 1; }
+
+  .wave-bar {
+    width: 3px;
+    background: var(--gold);
+    border-radius: 3px;
+    animation: waveBar 1s ease-in-out infinite;
+    opacity: 0.6;
+  }
+
+  .wave-bar:nth-child(1) { animation-delay: 0s; }
+  .wave-bar:nth-child(2) { animation-delay: 0.1s; }
+  .wave-bar:nth-child(3) { animation-delay: 0.2s; }
+  .wave-bar:nth-child(4) { animation-delay: 0.15s; }
+  .wave-bar:nth-child(5) { animation-delay: 0.05s; }
+  .wave-bar:nth-child(6) { animation-delay: 0.25s; }
+  .wave-bar:nth-child(7) { animation-delay: 0.1s; }
+
+  @keyframes waveBar {
+    0%, 100% { height: 4px; }
+    50% { height: 22px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <div class="logo">
+      <span class="logo-name">SAKHI</span>
+      <span class="logo-sub">Voice Intelligence</span>
+    </div>
+    <div class="status-pill">
+      <div class="status-dot" id="statusDot"></div>
+      <span id="statusText">Standby</span>
+    </div>
+  </header>
+
+  <div class="orb-section">
+    <div class="orb-wrapper" id="orbWrapper">
+      <div class="orb-ring"></div>
+      <div class="orb-ring orb-ring-2"></div>
+      <div class="wave-ring"></div>
+      <div class="wave-ring"></div>
+      <div class="wave-ring"></div>
+      <div class="orb-core" id="orbCore">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+          <line x1="12" y1="19" x2="12" y2="22"/>
+        </svg>
+      </div>
+    </div>
+
+    <div class="orb-label" id="orbLabel">Tap microphone to speak</div>
+    <div class="transcript-live" id="liveTranscript"></div>
+
+    <div style="display:flex; align-items:center; gap:16px; margin-top:16px;">
+      <div class="waveform" id="waveform">
+        <div class="wave-bar" style="height:8px"></div>
+        <div class="wave-bar" style="height:14px"></div>
+        <div class="wave-bar" style="height:20px"></div>
+        <div class="wave-bar" style="height:12px"></div>
+        <div class="wave-bar" style="height:18px"></div>
+        <div class="wave-bar" style="height:10px"></div>
+        <div class="wave-bar" style="height:16px"></div>
+      </div>
+      <button class="listen-btn" id="listenBtn" title="Start Listening" onclick="toggleListening()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+          <line x1="12" y1="19" x2="12" y2="22"/>
+        </svg>
+      </button>
+      <div class="waveform" id="waveform2">
+        <div class="wave-bar" style="height:16px"></div>
+        <div class="wave-bar" style="height:10px"></div>
+        <div class="wave-bar" style="height:18px"></div>
+        <div class="wave-bar" style="height:12px"></div>
+        <div class="wave-bar" style="height:20px"></div>
+        <div class="wave-bar" style="height:14px"></div>
+        <div class="wave-bar" style="height:8px"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="btn btn-primary" onclick="toggleListening()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+      <span id="listenBtnText">Start Listening</span>
+    </button>
+    <button class="btn" onclick="readLastResponse()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+      Read Aloud
+    </button>
+    <button class="btn" onclick="stopSpeaking()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+      Stop Speech
+    </button>
+    <button class="btn btn-danger" onclick="clearChat()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+      Clear Chat
+    </button>
+  </div>
+
+  <div class="quick-commands">
+    <button class="quick-cmd" onclick="sendQuickCmd('What time is it?')">🕐 Time</button>
+    <button class="quick-cmd" onclick="sendQuickCmd('What\'s the weather like today?')">🌤 Weather</button>
+    <button class="quick-cmd" onclick="sendQuickCmd('Tell me a quick joke')">😄 Joke</button>
+    <button class="quick-cmd" onclick="sendQuickCmd('Open calculator')">🧮 Calculator</button>
+    <button class="quick-cmd" onclick="sendQuickCmd('Give me a productivity tip')">💡 Tip</button>
+    <button class="quick-cmd" onclick="sendQuickCmd('Who are you?')">🤖 About</button>
+    <button class="quick-cmd" onclick="sendQuickCmd('What can you do?')">📋 Help</button>
+  </div>
+
+  <div class="conversation-section">
+    <div class="section-header">
+      <span class="section-title">Conversation</span>
+      <div class="section-line"></div>
+    </div>
+    <div class="chat-area" id="chatArea">
+      <div class="message assistant">
+        <div class="msg-avatar">SK</div>
+        <div>
+          <div class="msg-bubble">Hello. I'm Sakhi — your Smart Assistant for Knowledge, Help & Intelligence. I'm ready to help you with information, tasks, and more. You can speak to me or type below. What can I do for you?</div>
+          <div class="msg-time">Just now</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="input-row">
+      <input class="text-input" id="textInput" placeholder="Type a message or use voice..." onkeydown="handleKey(event)">
+      <button class="send-btn" onclick="sendText()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="section-header" style="animation: fadeUp 0.8s 0.7s ease both;">
+    <span class="section-title">System</span>
+    <div class="section-line"></div>
+  </div>
+
+  <div class="system-panel" id="sysPanel">
+    <div class="sys-card">
+      <div class="sys-card-label">Local Time</div>
+      <div class="sys-card-value" id="sysTime">--:--</div>
+      <div style="font-size:11px; color:var(--text-muted);" id="sysDate">Loading...</div>
+    </div>
+    <div class="sys-card">
+      <div class="sys-card-label">Browser</div>
+      <div class="sys-card-value" id="sysBrowser" style="font-size:13px; padding-top:4px;">—</div>
+      <div style="font-size:11px; color:var(--text-muted);">Platform detected</div>
+    </div>
+    <div class="sys-card">
+      <div class="sys-card-label">Language</div>
+      <div class="sys-card-value" id="sysLang" style="font-size:16px; padding-top:4px;">—</div>
+      <div style="font-size:11px; color:var(--text-muted);">Navigator locale</div>
+    </div>
+    <div class="sys-card">
+      <div class="sys-card-label">Online Status</div>
+      <div class="sys-card-value" id="sysOnline" style="font-size:16px; padding-top:4px;">—</div>
+      <div class="sys-bar" style="margin-top:8px;"><div class="sys-bar-fill" id="onlineBar" style="width:0%"></div></div>
+    </div>
+  </div>
+
+  <div class="section-header" style="animation: fadeUp 0.8s 0.75s ease both; margin-top:24px;">
+    <span class="section-title">Preferences</span>
+    <div class="section-line"></div>
+  </div>
+
+  <div class="settings-section">
+    <div class="toggle-card" onclick="toggleSetting(this, 'autoListen')">
+      <span class="toggle-label">Auto-restart listening</span>
+      <div class="toggle" id="autoListen"></div>
+    </div>
+    <div class="toggle-card" onclick="toggleSetting(this, 'voiceResponse')">
+      <span class="toggle-label">Voice responses</span>
+      <div class="toggle on" id="voiceResponse"></div>
+    </div>
+    <div class="toggle-card" onclick="toggleSetting(this, 'wakeWord')">
+      <span class="toggle-label">Wake word "Hey Sakhi"</span>
+      <div class="toggle" id="wakeWord"></div>
+    </div>
+    <div class="toggle-card" onclick="toggleSetting(this, 'soundFx')">
+      <span class="toggle-label">Sound effects</span>
+      <div class="toggle on" id="soundFx"></div>
+    </div>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  const settings = {
+    autoListen: false,
+    voiceResponse: true,
+    wakeWord: false,
+    soundFx: true
+  };
+
+  let recognition = null;
+  let isListening = false;
+  let synth = window.speechSynthesis;
+  let lastResponse = '';
+  let micStream = null;       
+  let micPermission = false;  
+
+  async function requestMicPermission() {
+    try {
+      micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      micPermission = true;
+      document.getElementById('statusDot').classList.add('active');
+      document.getElementById('statusText').textContent = 'Ready';
+      showToast('Microphone ready — Sakhi is listening');
+    } catch(e) {
+      micPermission = false;
+      document.getElementById('statusText').textContent = 'No Mic';
+      showToast('Microphone access denied. Voice disabled.');
+    }
+  }
+
+  function setupRecognition() {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      showToast('Speech recognition not supported in this browser');
+      return null;
+    }
+    const r = new SpeechRecognition();
+    r.continuous = false;
+    r.interimResults = true;
+    r.lang = 'en-US';
+
+    r.onstart = () => {
+      isListening = true;
+      updateListeningUI(true);
+    };
+
+    r.onresult = (e) => {
+      let interim = '', final = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const t = e.results[i][0].transcript;
+        if (e.results[i].isFinal) final += t;
+        else interim += t;
+      }
+      const display = final || interim;
+      showLiveTranscript(display);
+      if (final) {
+        hideLiveTranscript();
+        handleUserInput(final.trim());
+      }
+    };
+
+    r.onerror = (e) => {
+      isListening = false;
+      updateListeningUI(false);
+      if (e.error === 'not-allowed') {
+        showToast('Mic access denied. Please allow microphone in browser settings.');
+      } else if (e.error !== 'no-speech') {
+        showToast('Mic error: ' + e.error);
+      }
+    };
+
+    r.onend = () => {
+      isListening = false;
+      updateListeningUI(false);
+      hideLiveTranscript();
+      if (settings.autoListen) setTimeout(startListening, 800);
+    };
+
+    return r;
+  }
+
+  function processCommand(text) {
+    const t = text.toLowerCase().trim();
+    const now = new Date();
+
+    // Time
+    if (t.includes('time')) {
+      return `The current time is ${now.toLocaleTimeString('en-US', {hour:'2-digit', minute:'2-digit', second:'2-digit'})}.`;
+    }
+
+    // Date
+    if (t.includes('date') || t.includes('today') || t.includes('day')) {
+      const d = now.toLocaleDateString('en-US', {weekday:'long', year:'numeric', month:'long', day:'numeric'});
+      return `Today is ${d}.`;
+    }
+
+    // Calculator 
+    const mathMatch = t.match(/(?:what\s+is|calculate|compute|solve|evaluate)?\s*([\d\s\+\-\*\/\(\)\.]+)\s*\??$/);
+    if (mathMatch || t.includes('calculator')) {
+      if (t.includes('calculator')) {
+        try { window.open('calculator:', '_blank'); } catch(e){}
+        return `I've attempted to open the system calculator. You can also ask me to calculate any math expression directly.`;
+      }
+      try {
+        const expr = mathMatch[1].trim();
+        // Safe eval via Function
+        const result = Function('"use strict"; return (' + expr + ')')();
+        return `The result of ${expr} is **${result}**.`;
+      } catch {
+        return `I couldn't compute that expression. Try something like "what is 15 × 4".`;
+      }
+    }
+
+    // Weather (informational)
+    if (t.includes('weather')) {
+      return `I don't have real-time weather data in this environment, but I'd recommend checking weather.com or simply searching "weather" in your browser. I can open it for you if you'd like.`;
+    }
+
+    // Joke
+    const jokes = [
+      "Why do programmers prefer dark mode? Because light attracts bugs! 🐛",
+      "I told my computer I needed a break. Now it won't stop sending me Kit-Kat ads.",
+      "Why was the developer so calm? Because they had good 'version' control.",
+      "A SQL query walks into a bar, walks up to two tables and asks... 'Can I join you?'",
+      "Why do Java developers wear glasses? Because they don't C#!"
+    ];
+    if (t.includes('joke') || t.includes('funny') || t.includes('laugh')) {
+      return jokes[Math.floor(Math.random() * jokes.length)];
+    }
+
+    // Open browser/URLs
+    if (t.includes('open google') || t.includes('search google')) {
+      window.open('https://google.com', '_blank');
+      return 'Opening Google in a new tab.';
+    }
+    if (t.includes('open youtube')) {
+      window.open('https://youtube.com', '_blank');
+      return 'Opening YouTube in a new tab.';
+    }
+    if (t.includes('open github')) {
+      window.open('https://github.com', '_blank');
+      return 'Opening GitHub in a new tab.';
+    }
+    if (t.includes('open wikipedia')) {
+      window.open('https://wikipedia.org', '_blank');
+      return 'Opening Wikipedia in a new tab.';
+    }
+
+    // Search
+    const searchMatch = t.match(/(?:search|look up|google)\s+(?:for\s+)?(.+)/);
+    if (searchMatch) {
+      const query = searchMatch[1].trim();
+      window.open(`https://www.google.com/search?q=${encodeURIComponent(query)}`, '_blank');
+      return `Searching Google for "${query}".`;
+    }
+
+    // Who are you
+    if (t.includes('who are you') || t.includes('what are you') || t.includes('your name') || t.includes('introduce')) {
+      return `I'm Sakhi — Smart Assistant for Knowledge, Help & Intelligence. I'm a voice-controlled PC assistant designed to help you with information, calculations, web browsing, productivity, and more. I run directly in your browser with no installation needed.`;
+    }
+
+    // What can you do
+    if (t.includes('what can you') || t.includes('help') || t.includes('capabilities') || t.includes('commands')) {
+      return `Here's what I can do:\n\n• Tell you the time and date\n• Perform math calculations\n• Open websites (Google, YouTube, GitHub, etc.)\n• Search the web\n• Tell jokes\n• Give productivity tips\n• Answer general questions\n• Read responses aloud\n\nJust speak naturally or type your request!`;
+    }
+
+    // Productivity tip
+    const tips = [
+      "Use the Pomodoro technique: work for 25 minutes, then take a 5-minute break. After 4 cycles, take a longer break.",
+      "Start your day by identifying your three most important tasks. Focus on those before checking email.",
+      "Use keyboard shortcuts to save time. Learning just 10 shortcuts can save hours per week.",
+      "Batch similar tasks together. Your brain context-switches more efficiently when handling similar work.",
+      "The two-minute rule: if a task takes less than two minutes, do it immediately rather than scheduling it.",
+      "Turn off notifications during deep work. A single distraction can cost up to 23 minutes of focus."
+    ];
+    if (t.includes('tip') || t.includes('productivity') || t.includes('advice')) {
+      return `💡 Productivity tip: ${tips[Math.floor(Math.random() * tips.length)]}`;
+    }
+
+    // Greetings
+    if (t.match(/^(hi|hello|hey|good morning|good evening|good afternoon|greetings)/)) {
+      const hour = now.getHours();
+      const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+      return `${greeting}! How can I assist you today?`;
+    }
+
+    // Thanks
+    if (t.match(/thank|thanks|thank you/)) {
+      return `You're very welcome! Is there anything else I can help you with?`;
+    }
+
+    // Bye
+    if (t.match(/bye|goodbye|see you|farewell|later/)) {
+      return `Goodbye! ARIA remains on standby whenever you need me. Have a wonderful day!`;
+    }
+
+    // Battery
+    if (t.includes('battery')) {
+      if (navigator.getBattery) {
+        navigator.getBattery().then(b => {
+          const pct = Math.round(b.level * 100);
+          const status = b.charging ? 'charging' : 'on battery';
+          addMessage('assistant', `Battery level is ${pct}%, currently ${status}.`);
+          if (settings.voiceResponse) speak(`Battery level is ${pct}%, currently ${status}.`);
+        });
+        return null; // async
+      }
+      return `Battery information is not accessible in this browser.`;
+    }
+
+    // Copy to clipboard
+    if (t.includes('copy') || t.includes('clipboard')) {
+      if (lastResponse) {
+        navigator.clipboard.writeText(lastResponse).then(() => {
+          showToast('Last response copied to clipboard');
+        });
+        return `I've copied my last response to your clipboard.`;
+      }
+      return `There's nothing to copy yet. Ask me something first!`;
+    }
+
+    // Volume (informational)
+    if (t.includes('volume') || t.includes('mute')) {
+      return `I can't directly control your system volume, but you can press your keyboard's volume keys, or use your system's volume mixer.`;
+    }
+
+    // Screenshot (informational)
+    if (t.includes('screenshot')) {
+      return `To take a screenshot: press PrtScn (Windows), Cmd+Shift+3 (Mac), or use your system's built-in screenshot tool.`;
+    }
+
+    // Default: thoughtful response
+    const defaults = [
+      `That's an interesting query. I'm a local assistant without live internet access, but I can search the web for you. Say "search for ${text}" and I'll open Google with those terms.`,
+      `I understood you said: "${text}". I don't have a built-in answer for that, but I can search Google for it. Just say "search ${text}".`,
+      `For "${text}", I'd suggest a quick web search. Say "search for ${text}" and I'll open Google with your query.`
+    ];
+    return defaults[Math.floor(Math.random() * defaults.length)];
+  }
+
+  function updateListeningUI(listening) {
+    const btn = document.getElementById('listenBtn');
+    const orb = document.getElementById('orbCore');
+    const wrapper = document.getElementById('orbWrapper');
+    const dot = document.getElementById('statusDot');
+    const statusText = document.getElementById('statusText');
+    const label = document.getElementById('orbLabel');
+    const wf1 = document.getElementById('waveform');
+    const wf2 = document.getElementById('waveform2');
+    const btnText = document.getElementById('listenBtnText');
+
+    if (listening) {
+      btn.classList.add('active');
+      orb.classList.add('listening');
+      wrapper.classList.add('listening');
+      dot.className = 'status-dot listening';
+      statusText.textContent = 'Listening';
+      label.textContent = 'Listening...';
+      wf1.classList.add('active');
+      wf2.classList.add('active');
+      btnText.textContent = 'Stop Listening';
+    } else {
+      btn.classList.remove('active');
+      orb.classList.remove('listening');
+      wrapper.classList.remove('listening');
+      dot.className = 'status-dot active';
+      statusText.textContent = 'Ready';
+      label.textContent = 'Tap microphone to speak';
+      wf1.classList.remove('active');
+      wf2.classList.remove('active');
+      btnText.textContent = 'Start Listening';
+    }
+  }
+
+  function showLiveTranscript(text) {
+    const el = document.getElementById('liveTranscript');
+    el.textContent = text;
+    el.classList.add('visible');
+  }
+
+  function hideLiveTranscript() {
+    const el = document.getElementById('liveTranscript');
+    el.classList.remove('visible');
+    setTimeout(() => { el.textContent = ''; }, 300);
+  }
+
+  function addMessage(role, text) {
+    const area = document.getElementById('chatArea');
+
+    // Remove typing indicator if present
+    const typing = area.querySelector('.typing-msg');
+    if (typing) typing.remove();
+
+    const msg = document.createElement('div');
+    msg.className = `message ${role}`;
+
+    const avatar = document.createElement('div');
+    avatar.className = 'msg-avatar';
+    avatar.textContent = role === 'user' ? 'YOU' : 'SK';
+
+    const bubble = document.createElement('div');
+    bubble.className = 'msg-bubble';
+    // Format **bold** and newlines
+    bubble.innerHTML = text.replace(/\n/g, '<br>').replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+
+    const time = document.createElement('div');
+    time.className = 'msg-time';
+    time.textContent = new Date().toLocaleTimeString('en-US', {hour:'2-digit', minute:'2-digit'});
+
+    const wrapper = document.createElement('div');
+    wrapper.appendChild(bubble);
+    wrapper.appendChild(time);
+
+    msg.appendChild(avatar);
+    msg.appendChild(wrapper);
+
+    area.appendChild(msg);
+    area.scrollTop = area.scrollHeight;
+
+    if (role === 'assistant') lastResponse = text;
+  }
+
+  function showTyping() {
+    const area = document.getElementById('chatArea');
+    const msg = document.createElement('div');
+    msg.className = 'message assistant typing-msg';
+
+    const avatar = document.createElement('div');
+    avatar.className = 'msg-avatar';
+    avatar.textContent = 'SK';
+
+    const bubble = document.createElement('div');
+    bubble.className = 'msg-bubble';
+
+    const typing = document.createElement('div');
+    typing.className = 'typing-indicator';
+    [1,2,3].forEach(() => {
+      const d = document.createElement('div');
+      d.className = 'typing-dot';
+      typing.appendChild(d);
+    });
+    bubble.appendChild(typing);
+
+    msg.appendChild(avatar);
+    msg.appendChild(bubble);
+    area.appendChild(msg);
+    area.scrollTop = area.scrollHeight;
+  }
+
+  function handleUserInput(text) {
+    if (!text) return;
+    addMessage('user', text);
+    showTyping();
+
+    setTimeout(() => {
+      const response = processCommand(text);
+      if (response !== null) {
+        addMessage('assistant', response);
+        if (settings.voiceResponse) speak(response);
+      }
+    }, 600 + Math.random() * 400);
+  }
+
+  function toggleListening() {
+    if (isListening) {
+      stopListening();
+    } else {
+      startListening();
+    }
+  }
+
+  function startListening() {
+    if (!micPermission) {
+      requestMicPermission().then(() => {
+        if (micPermission) _doStartListening();
+      });
+      return;
+    }
+    _doStartListening();
+  }
+
+  function _doStartListening() {
+    if (!recognition) recognition = setupRecognition();
+    if (!recognition) return;
+    try {
+      recognition.start();
+    } catch(e) {
+      recognition = setupRecognition();
+      try { recognition.start(); } catch(e2) {}
+    }
+  }
+
+  function stopListening() {
+    if (recognition) recognition.stop();
+  }
+
+  function speak(text) {
+    if (!synth) return;
+    synth.cancel();
+    const cleanText = text.replace(/<[^>]+>/g, '').replace(/\*\*/g, '');
+    const utter = new SpeechSynthesisUtterance(cleanText);
+    utter.rate = 0.95;
+    utter.pitch = 1.0;
+    utter.volume = 1;
+
+    const voices = synth.getVoices();
+    const preferred = voices.find(v => v.name.includes('Google') && v.lang === 'en-US') ||
+                      voices.find(v => v.lang === 'en-US') ||
+                      voices[0];
+    if (preferred) utter.voice = preferred;
+
+    synth.speak(utter);
+  }
+
+  function readLastResponse() {
+    if (lastResponse) speak(lastResponse);
+    else showToast('Nothing to read yet.');
+  }
+
+  function stopSpeaking() {
+    if (synth) synth.cancel();
+    showToast('Speech stopped.');
+  }
+
+  function clearChat() {
+    const area = document.getElementById('chatArea');
+    area.innerHTML = '';
+    addMessage('assistant', 'Conversation cleared. Sakhi is ready for a fresh start!');
+    lastResponse = '';
+  }
+
+  function sendQuickCmd(cmd) {
+    handleUserInput(cmd);
+  }
+
+  function sendText() {
+    const input = document.getElementById('textInput');
+    const val = input.value.trim();
+    if (!val) return;
+    input.value = '';
+    handleUserInput(val);
+  }
+
+  function handleKey(e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendText();
+    }
+  }
+
+  function toggleSetting(card, key) {
+    settings[key] = !settings[key];
+    const toggle = document.getElementById(key);
+    toggle.classList.toggle('on', settings[key]);
+    showToast(`${key.replace(/([A-Z])/g, ' $1')} ${settings[key] ? 'enabled' : 'disabled'}`);
+  }
+
+  function showToast(msg) {
+    const toast = document.getElementById('toast');
+    toast.textContent = msg;
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 2500);
+  }
+
+  function updateSystemInfo() {
+    // Time
+    const now = new Date();
+    document.getElementById('sysTime').textContent = now.toLocaleTimeString('en-US', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+    document.getElementById('sysDate').textContent = now.toLocaleDateString('en-US', {weekday:'short', month:'short', day:'numeric'});
+
+    // Browser
+    const ua = navigator.userAgent;
+    let browser = 'Unknown';
+    if (ua.includes('Edg')) browser = 'Edge';
+    else if (ua.includes('Chrome')) browser = 'Chrome';
+    else if (ua.includes('Firefox')) browser = 'Firefox';
+    else if (ua.includes('Safari')) browser = 'Safari';
+    document.getElementById('sysBrowser').textContent = browser;
+
+    // Language
+    document.getElementById('sysLang').textContent = navigator.language || 'en-US';
+
+    // Online
+    const online = navigator.onLine;
+    document.getElementById('sysOnline').textContent = online ? 'Online ✓' : 'Offline ✗';
+    document.getElementById('onlineBar').style.width = online ? '100%' : '15%';
+    document.getElementById('onlineBar').style.background = online ? 'linear-gradient(90deg, var(--green), #2ecc71)' : 'linear-gradient(90deg, var(--red), #e74c3c)';
+  }
+
+  setInterval(updateSystemInfo, 1000);
+  updateSystemInfo();
+
+  // Load voices
+  if (synth) {
+    synth.onvoiceschanged = () => synth.getVoices();
+    synth.getVoices();
+  }
+
+  requestMicPermission();
+</script>
+</body>
+</html>
